@@ -1,0 +1,17 @@
+{
+  "name": "spada-upnyk-api",
+  "version": "1.0.0",
+  "description": "REST API for SPADA UPNYK e-Learning (Moodle) with Swagger UI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "example": "node example.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "node-fetch": "^2.7.0",
+    "swagger-ui-express": "^5.0.0"
+  }
+}
