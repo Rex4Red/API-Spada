@@ -1,3 +1,13 @@
+---
+title: SPADA UPNYK API
+emoji: 🎓
+colorFrom: blue
+colorTo: purple
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # SPADA UPNYK API
 
 REST API untuk mengakses data e-Learning **SPADA UPN "Veteran" Yogyakarta** (Moodle LMS) tanpa scraping.
