@@ -567,6 +567,150 @@ class SpadaAPI {
         return profile;
     }
 
+    // ─── Attendance ──────────────────────────────────────────
+
+    /**
+     * Mendapatkan ringkasan attendance dari SEMUA course (via halaman)
+     * @returns {Promise<Object>} {attendances: [...], averagePercentage}
+     */
+    async getAttendanceSummary() {
+        // First, find any attendance module to get the correct CMID
+        // We need to check a course's page for attendance links
+        const courses = await this.getRecentCourses(5);
+        let attendanceCmid = null;
+
+        for (const course of courses) {
+            const courseHtml = await this.fetchPage(`/course/view.php?id=${course.id}`);
+            const attLinkMatch = courseHtml.match(/mod\/attendance\/view\.php\?id=(\d+)/);
+            if (attLinkMatch) {
+                attendanceCmid = attLinkMatch[1];
+                break;
+            }
+        }
+
+        // If not found in recent courses, scan more
+        if (!attendanceCmid) {
+            const allCourses = await this.getAllCourses('all');
+            for (const course of allCourses) {
+                const courseHtml = await this.fetchPage(`/course/view.php?id=${course.id}`);
+                const attLinkMatch = courseHtml.match(/mod\/attendance\/view\.php\?id=(\d+)/);
+                if (attLinkMatch) {
+                    attendanceCmid = attLinkMatch[1];
+                    break;
+                }
+            }
+        }
+
+        if (!attendanceCmid) {
+            return { attendances: [], averagePercentage: null, message: 'Tidak ada modul attendance yang ditemukan.' };
+        }
+
+        // mode=1 = all sessions across all courses
+        const html = await this.fetchPage(`/mod/attendance/view.php?id=${attendanceCmid}&mode=1`);
+
+        const attendances = [];
+        // Parse the table: Course | Attendance Name | Sessions | Points | Percentage
+        const tableMatch = html.match(/<table[\s\S]*?class="[^"]*generaltable[^"]*"[\s\S]*?<\/table>/i);
+        if (tableMatch) {
+            const rowRegex = /<tr[^>]*>[\s\S]*?<\/tr>/gi;
+            const rows = tableMatch[0].match(rowRegex) || [];
+
+            for (const row of rows) {
+                const cells = row.match(/<td[^>]*>([\s\S]*?)<\/td>/gi);
+                if (cells && cells.length >= 5) {
+                    const course = cells[0].replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim();
+                    const name = cells[1].replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim();
+                    const sessions = parseInt(cells[2].replace(/<[^>]*>/g, '').trim()) || 0;
+                    const points = cells[3].replace(/<[^>]*>/g, '').trim();
+                    const percentage = cells[4].replace(/<[^>]*>/g, '').trim();
+
+                    if (course && course !== 'Average attendance') {
+                        attendances.push({ course, name, sessions, points, percentage });
+                    }
+                }
+            }
+        }
+
+        // Get average from last row
+        const avgMatch = html.match(/Average attendance[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/);
+        const averagePercentage = avgMatch ? avgMatch[1].replace(/<[^>]*>/g, '').trim() : null;
+
+        return { attendances, total: attendances.length, averagePercentage };
+    }
+
+    /**
+     * Mendapatkan attendance detail per-session untuk course tertentu (via halaman)
+     * @param {number} courseId - ID course
+     * @returns {Promise<Object>} {sessions: [...], summary: {...}}
+     */
+    async getCourseAttendance(courseId) {
+        // Find attendance CMID from course page
+        const courseHtml = await this.fetchPage(`/course/view.php?id=${courseId}`);
+        const attLinkMatch = courseHtml.match(/mod\/attendance\/view\.php\?id=(\d+)/);
+
+        if (!attLinkMatch) {
+            return { sessions: [], summary: null, message: 'Tidak ada modul attendance di course ini.' };
+        }
+
+        const attendanceCmid = attLinkMatch[1];
+
+        // mode=2 = current course sessions, view=5 = show all
+        const html = await this.fetchPage(
+            `/mod/attendance/view.php?id=${attendanceCmid}&mode=2&view=5`
+        );
+
+        const sessions = [];
+        // Parse session table: Date | Session/Description | Status | Points | Remarks
+        const tableRegex = /<table[\s\S]*?<\/table>/gi;
+        const tables = html.match(tableRegex) || [];
+
+        for (const table of tables) {
+            if (!table.includes('Date') && !table.includes('Status')) continue;
+
+            const rowRegex = /<tr[^>]*>[\s\S]*?<\/tr>/gi;
+            const rows = table.match(rowRegex) || [];
+
+            for (const row of rows) {
+                // Skip header rows
+                if (row.includes('<th')) continue;
+
+                const cells = row.match(/<td[^>]*>([\s\S]*?)<\/td>/gi);
+                if (cells && cells.length >= 3) {
+                    const date = cells[0].replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim();
+                    const description = cells.length >= 4
+                        ? cells[1].replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim()
+                        : '';
+                    const statusIdx = cells.length >= 4 ? 2 : 1;
+                    const status = cells[statusIdx]
+                        ? cells[statusIdx].replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim()
+                        : '';
+                    const points = cells[statusIdx + 1]
+                        ? cells[statusIdx + 1].replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim()
+                        : '';
+                    const remarks = cells[statusIdx + 2]
+                        ? cells[statusIdx + 2].replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim()
+                        : '';
+
+                    if (date && date.toLowerCase() !== 'date') {
+                        sessions.push({ date, description, status, points, remarks });
+                    }
+                }
+            }
+        }
+
+        // Parse summary stats
+        const summary = {};
+        const takenMatch = html.match(/Taken sessions[:\s]*[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/);
+        const pointsMatch = html.match(/Points over taken[:\s]*[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/);
+        const percentMatch = html.match(/Percentage over taken[:\s]*[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/);
+
+        if (takenMatch) summary.takenSessions = takenMatch[1].replace(/<[^>]*>/g, '').trim();
+        if (pointsMatch) summary.points = pointsMatch[1].replace(/<[^>]*>/g, '').trim();
+        if (percentMatch) summary.percentage = percentMatch[1].replace(/<[^>]*>/g, '').trim();
+
+        return { courseId, attendanceCmid: parseInt(attendanceCmid), sessions, summary };
+    }
+
     // ─── File Download ───────────────────────────────────────
 
     /**

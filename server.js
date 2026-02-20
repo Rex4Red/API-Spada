@@ -114,6 +114,7 @@ const swaggerDocument = {
         { name: 'Course Content', description: 'Konten, materi, dan aktivitas dalam course' },
         { name: 'Assignments', description: 'Tugas-tugas dan status pengumpulan' },
         { name: 'Grades', description: 'Nilai/grade report' },
+        { name: 'Attendance', description: 'Presensi / kehadiran mahasiswa' },
         { name: 'Calendar', description: 'Kalender dan events' },
         { name: 'Notifications', description: 'Notifikasi' },
         { name: 'User', description: 'Profil dan preferensi user' },
@@ -336,6 +337,27 @@ const swaggerDocument = {
                 description: 'Mengecek apakah session masih valid dan sisa waktu session.',
                 security: [{ BearerAuth: [] }],
                 responses: { 200: { description: 'Session status' } },
+            },
+        },
+        '/api/attendance/summary': {
+            get: {
+                tags: ['Attendance'],
+                summary: 'Ringkasan attendance semua course',
+                description: 'Mendapatkan rekap presensi dari semua course beserta persentase kehadiran dan rata-rata.',
+                security: [{ BearerAuth: [] }],
+                responses: { 200: { description: 'Attendance summary' } },
+            },
+        },
+        '/api/courses/{courseId}/attendance': {
+            get: {
+                tags: ['Attendance'],
+                summary: 'Detail attendance per course',
+                description: 'Mendapatkan detail presensi per-session dalam suatu course (tanggal, status, poin, keterangan).',
+                security: [{ BearerAuth: [] }],
+                parameters: [
+                    { name: 'courseId', in: 'path', required: true, schema: { type: 'integer' }, description: 'ID Course' },
+                ],
+                responses: { 200: { description: 'Course attendance detail' } },
             },
         },
     },
@@ -688,6 +710,27 @@ app.get('/api/recent-items', requireAuth, async (req, res) => {
     try {
         const items = await req.spadaApi.getRecentlyAccessedItems();
         ok(res, items);
+    } catch (error) {
+        fail(res, error.message);
+    }
+});
+
+// GET /api/attendance/summary
+app.get('/api/attendance/summary', requireAuth, async (req, res) => {
+    try {
+        const summary = await req.spadaApi.getAttendanceSummary();
+        ok(res, summary);
+    } catch (error) {
+        fail(res, error.message);
+    }
+});
+
+// GET /api/courses/:courseId/attendance
+app.get('/api/courses/:courseId/attendance', requireAuth, async (req, res) => {
+    try {
+        const courseId = parseInt(req.params.courseId);
+        const attendance = await req.spadaApi.getCourseAttendance(courseId);
+        ok(res, attendance);
     } catch (error) {
         fail(res, error.message);
     }
