@@ -405,8 +405,8 @@ class SpadaAPI {
         const html = await this.fetchPage(`/mod/assign/index.php?id=${courseId}`);
 
         const assignments = [];
-        // Parse assignment table
-        const rowRegex = /<tr[^>]*>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<a[^>]*href="([^"]*view\.php\?id=(\d+))"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/g;
+        // Parse assignment table — look for rows with /mod/assign/view.php links
+        const rowRegex = /<tr[^>]*>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>[\s\S]*?<td[^>]*>[\s\S]*?<a[^>]*href="([^"]*mod\/assign\/view\.php\?id=(\d+))"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/td>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/g;
 
         let match;
         while ((match = rowRegex.exec(html)) !== null) {
@@ -420,9 +420,9 @@ class SpadaAPI {
             });
         }
 
-        // Alternative: simpler parsing
+        // Fallback: only match links specifically to /mod/assign/view.php
         if (assignments.length === 0) {
-            const linkRegex = /view\.php\?id=(\d+)"[^>]*>([\s\S]*?)<\/a>/g;
+            const linkRegex = /mod\/assign\/view\.php\?id=(\d+)"[^>]*>([\s\S]*?)<\/a>/g;
             while ((match = linkRegex.exec(html)) !== null) {
                 const name = match[2].replace(/<[^>]*>/g, '').trim();
                 if (name && !name.includes('class=')) {
