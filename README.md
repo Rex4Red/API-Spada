@@ -4,7 +4,7 @@ emoji: 🎓
 colorFrom: blue
 colorTo: purple
 sdk: docker
-app_port: 7860
+app_port: 2308
 pinned: false
 ---
 
@@ -29,16 +29,17 @@ REST API untuk mengakses data e-Learning **SPADA UPN "Veteran" Yogyakarta** (Moo
 3. Gunakan token di header: `Authorization: Bearer <token>`
 4. Akses semua endpoint lainnya
 
-## Deploy di HuggingFace Spaces
+## Deploy di HuggingFace Spaces / Coolify
 
-1. Buat Space baru (Docker SDK)
-2. Push semua file ke Space repository
-3. Swagger UI otomatis tersedia di root URL
+Aplikasi ini menggunakan Docker dan mengekspos port `2308`.
+
+1. Untuk **Coolify**: Deploy sebagai Docker image / buildpack, bind service ke port `2308`.
+2. Untuk **HuggingFace Space**: otomatis menggunakan `Dockerfile`.
 
 ## Run Locally
 
 ```bash
 npm install
 npm start
-# Server berjalan di http://localhost:7860
+# Server berjalan di http://localhost:2308
 ```
