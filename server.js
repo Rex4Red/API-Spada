@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const SpadaAPI = require('./spada-api');
 
 const app = express();
-const PORT = process.env.PORT || 7860;
+const PORT = process.env.PORT || 2308;
 
 // ── Middleware ────────────────────────────────────────────
 app.use(cors());
